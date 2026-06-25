@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>graphwar remake lol :)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
+  :root {
+    --bg:        #0a0c10;
+    --panel:     #0f1117;
+    --border:    #1e2330;
+    --input-label-bg: #12141c;
+    --canvas-bg: #0d0f16;
+    --grid-line: #171b26;
+    --axis-line: #2c3350;
+    --axis-label:#303858;
+    --obs-fill:  #0e1018;
+    --obs-border:#2a3048;
+    --obs-inner: #1a1f2e;
+    --tgt-fill:  #0f1a2e;
+    --ply-fill:  #2a0808;
+    --curve:     #f0c040;
+    --hit:       #50e890;
+    --miss:      #e85050;
+    --text:      #c8d0e0;
+    --dim:       #505870;
+    --accent:    #3a9fff;
+  }
+  :root.light {
+    --bg:        #f0f2f7;
+    --panel:     #ffffff;
+    --border:    #c8cdd8;
+    --input-label-bg: #e8eaf0;
+    --canvas-bg: #f8f9fc;
+    --grid-line: #dde0ea;
+    --axis-line: #b0b8cc;
+    --axis-label:#8890a8;
+    --obs-fill:  #c8cdd8;
+    --obs-border:#9098b0;
+    --obs-inner: #d8dce8;
+    --tgt-fill:  #dce8f8;
+    --ply-fill:  #f8dede;
+    --curve:     #c08000;
+    --hit:       #1a9050;
+    --miss:      #c02020;
+    --text:      #1a1e2e;
+    --dim:       #7880a0;
+    --accent:    #1a70d0;
+  }
+  *, *::before, *::after {
+    transition: background-color 0.25s, border-color 0.25s, color 0.25s;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: 16px;
+  }
+  h1 {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 10px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+  #layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  /* game field */
+  #battlefield-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  #battlefield {
+    border: 1.5px solid var(--border);
+    background: var(--canvas-bg);
+    display: block;
+    image-rendering: crisp-edges;
+  }
+  #controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .input-row {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    border: 1.5px solid var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--panel);
+  }
+  .input-label {
+    padding: 0 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    color: var(--curve);
+    border-right: 1.5px solid var(--border);
+    background: var(--input-label-bg);
+    height: 38px;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  #fn-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.9rem;
+    padding: 0 12px;
+    height: 38px;
+  }
+  #fn-input::placeholder { color: var(--dim); }
+  .btn-row {
+    display: flex;
+    gap: 8px;
+  }
+  button {
+    flex: 1;
+    height: 36px;
+    border: 1.5px solid var(--border);
+    border-radius: 3px;
+    background: var(--panel);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  #fire-btn {
+    border-color: var(--curve);
+    color: var(--curve);
+  }
+  #fire-btn:hover { background: rgba(240,192,64,0.08); }
+  #reset-btn:hover { background: rgba(255,255,255,0.05); }
+  .hint {
+    font-size: 0.72rem;
+    color: var(--dim);
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 0.05em;
+  }
+  #side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 160px;
+    flex-shrink: 0;
+  }
+  .panel-box {
+    border: 1.5px solid var(--border);
+    border-radius: 3px;
+    background: var(--panel);
+    padding: 12px;
+  }
+  .panel-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 6px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+  #score-val {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+  #targets-val {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem;
+    color: var(--text);
+  }
+  #feedback {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.1rem;
+    font-weight: 700;
+    min-height: 1.4em;
+    transition: color 0.2s;
+  }
+  #feedback.hit  { color: var(--hit); }
+  #feedback.miss { color: var(--miss); }
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.75rem;
+    color: var(--dim);
+    margin-bottom: 4px;
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+#theme-toggle {
+    position: fixed;
+    top: 14px;
+    right: 16px;
+    width: 44px;
+    height: 24px;
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    padding: 2px;
+    flex: none;
+  }
+  #theme-toggle::after {
+    content: '';
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--dim);
+    transition: transform 0.22s ease, background 0.22s;
+  }
+  :root.light #theme-toggle::after {
+    transform: translateX(20px);
+    background: var(--accent);
+  }
+  #theme-toggle-label {
+    position: fixed;
+    top: 16px;
+    right: 66px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    color: var(--dim);
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+
+  /* win overlay */
+  #win-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    align-items: center;
+    justify-content: center;
+    z-index: 99;
+  }
+  #win-overlay.show { display: flex; }
+  #win-box {
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    border-radius: 4px;
+    padding: 36px 48px;
+    text-align: center;
+  }
+  #win-box h2 {
+    font-size: 2rem;
+    letter-spacing: 0.2em;
+    color: var(--hit);
+    margin-bottom: 8px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+  #win-box p { color: var(--dim); font-size: 0.9rem; margin-bottom: 20px; }
+  #win-box button {
+    width: auto;
+    padding: 0 28px;
+    border-color: var(--hit);
+    color: var(--hit);
+  }
+  #win-box button:hover { background: rgba(80,232,144,0.08); }
+</style>
+</head>
+<body>
+<span id="theme-toggle-label">Light</span>
+<button id="theme-toggle" title="Toggle light/dark mode" aria-label="Toggle theme"></button>
+<h1>Graph Shooter</h1>
+<div id="layout">
+  <!-- Battlefield + controls -->
+  <div id="battlefield-wrap">
+    <canvas id="battlefield"></canvas>
+    <div id="controls">
+      <div class="input-row">
+        <span class="input-label">y =</span>
+        <input id="fn-input" type="text" placeholder="e.g. sin(x) + x^2 / 4" autocomplete="off" spellcheck="false"/>
+      </div>
+      <div class="btn-row">
+        <button id="fire-btn">⚡ Fire!</button>
+        <button id="reset-btn">↺ Reset</button>
+      </div>
+      <div class="hint">ops: sin cos tan exp log abs sgn &nbsp;|&nbsp; ^ for power &nbsp;|&nbsp; * for multiply</div>
+    </div>
+  </div>
+
+  <!-- Side panel -->
+  <div id="side-panel">
+    <div class="panel-box">
+      <div class="panel-label">Score</div>
+      <div id="score-val">0</div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">Targets left</div>
+      <div id="targets-val">—</div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">Last shot</div>
+      <div id="feedback">—</div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">Legend</div>
+      <div class="legend-row"><span class="legend-dot" style="background:#e84040;box-shadow:0 0 5px #e84040aa"></span>Player</div>
+      <div class="legend-row"><span class="legend-dot" style="background:#3a9fff;box-shadow:0 0 5px #3a9fffaa"></span>Target</div>
+      <div class="legend-row"><span class="legend-dot" style="background:#2a2f3d;border:1px solid #3a4055"></span>Obstacle</div>
+      <div class="legend-row"><span class="legend-dot" style="background:#f0c040;border-radius:0;height:3px;border-radius:2px"></span>Graph</div>
+    </div>
+  </div>
+</div>
+
+<div id="win-overlay">
+  <div id="win-box">
+    <h2>All Clear!</h2>
+    <p>All targets eliminated.</p>
+    <button id="win-reset-btn">Play Again</button>
+  </div>
+</div>
+
+<script>
+// ── Constants ──────────────────────────────────────────────────────────────
+const WORLD_X_MIN = -25, WORLD_X_MAX = 25;
+const WORLD_Y_MIN = -15, WORLD_Y_MAX = 15;
+const WORLD_W = 50, WORLD_H = 30;
+
+// Canvas logical size (pixels)
+const CANVAS_W = 700, CANVAS_H = 420;
+const SCALE = CANVAS_W / WORLD_W; // pixels per unit = 14
+
+const PLAYER_R = 1;   // world units
+const NUM_OBSTACLES = 6;
+const NUM_TARGETS   = 5;
+const OBS_R_MIN = 1.2, OBS_R_MAX = 3.2;
+const TARGET_R = 0.9;
+
+// Graph trace step in world-x units (smaller = smoother but slower)
+const TRACE_STEP = 0.02;
+
+// ── Canvas setup ───────────────────────────────────────────────────────────
+const canvas = document.getElementById('battlefield');
+canvas.width  = CANVAS_W;
+canvas.height = CANVAS_H;
+const ctx = canvas.getContext('2d');
+
+// ── Coordinate helpers ─────────────────────────────────────────────────────
+function wx(x) { return (x - WORLD_X_MIN) * SCALE; }          // world → canvas x
+function wy(y) { return CANVAS_H - (y - WORLD_Y_MIN) * SCALE; }// world → canvas y
+function wr(r) { return r * SCALE; }                            // world radius → px
+
+// ── State ──────────────────────────────────────────────────────────────────
+let player, obstacles, targets, score, graphPoints;
+
+function init() {
+  score = 0;
+  graphPoints = null;
+  obstacles = genObstacles();
+  player    = genPlayer();
+  targets   = genTargets();
+  updateUI();
+  draw();
+  document.getElementById('feedback').textContent = '—';
+  document.getElementById('feedback').className = '';
+  document.getElementById('win-overlay').classList.remove('show');
+}
+
+// ── Generation ─────────────────────────────────────────────────────────────
+function randBetween(a, b) { return a + Math.random() * (b - a); }
+
+function circlesOverlap(ax, ay, ar, bx, by, br, gap = 0.3) {
+  const dx = ax - bx, dy = ay - by;
+  return Math.sqrt(dx*dx + dy*dy) < ar + br + gap;
+}
+
+function genObstacles() {
+  const obs = [];
+  let attempts = 0;
+  while (obs.length < NUM_OBSTACLES && attempts < 1000) {
+    attempts++;
+    const r = randBetween(OBS_R_MIN, OBS_R_MAX);
+    const x = randBetween(WORLD_X_MIN + r + 0.5, WORLD_X_MAX - r - 0.5);
+    const y = randBetween(WORLD_Y_MIN + r + 0.5, WORLD_Y_MAX - r - 0.5);
+    if (obs.every(o => !circlesOverlap(x, y, r, o.x, o.y, o.r))) {
+      obs.push({ x, y, r });
+    }
+  }
+  return obs;
+}
+
+function positionFree(x, y, r) {
+  // check boundaries
+  if (x - r < WORLD_X_MIN || x + r > WORLD_X_MAX) return false;
+  if (y - r < WORLD_Y_MIN || y + r > WORLD_Y_MAX) return false;
+  // check obstacles
+  for (const o of obstacles) {
+    if (circlesOverlap(x, y, r, o.x, o.y, o.r)) return false;
+  }
+  return true;
+}
+
+function genPlayer() {
+  let attempts = 0;
+  while (attempts < 2000) {
+    attempts++;
+    const x = randBetween(WORLD_X_MIN + 2, WORLD_X_MAX - 2);
+    const y = randBetween(WORLD_Y_MIN + 2, WORLD_Y_MAX - 2);
+    if (positionFree(x, y, PLAYER_R)) return { x, y, r: PLAYER_R };
+  }
+  return { x: 0, y: 0, r: PLAYER_R }; // fallback centre
+}
+
+function genTargets() {
+  const ts = [];
+  let attempts = 0;
+  while (ts.length < NUM_TARGETS && attempts < 2000) {
+    attempts++;
+    const x = randBetween(WORLD_X_MIN + 2, WORLD_X_MAX - 2);
+    const y = randBetween(WORLD_Y_MIN + 2, WORLD_Y_MAX - 2);
+    if (!positionFree(x, y, TARGET_R)) continue;
+    if (circlesOverlap(x, y, TARGET_R, player.x, player.y, PLAYER_R)) continue;
+    if (ts.every(t => !circlesOverlap(x, y, TARGET_R, t.x, t.y, t.r))) {
+      ts.push({ x, y, r: TARGET_R, alive: true });
+    }
+  }
+  return ts;
+}
+
+// ── Expression Parser ──────────────────────────────────────────────────────
+function compileExpr(raw) {
+  // Normalise the expression so it can be eval'd safely
+  let s = raw.trim();
+
+  // implicit multiply: e.g. 2x → 2*x, 3sin → 3*sin, x( → x*(, )x → )*x
+  s = s.replace(/(\d)(x)/g,        '$1*$2');
+  s = s.replace(/(\d)(sin|cos|tan|exp|log|abs|sgn)/g, '$1*$2');
+  s = s.replace(/(x)(sin|cos|tan|exp|log|abs|sgn)/g,  '$1*$2');
+  s = s.replace(/\)(x|\d|sin|cos|tan|exp|log|abs|sgn)/g, ')*$1');
+  s = s.replace(/(x|\d)\(/g,  '$1*(');
+
+  // ^ → ** (power)
+  s = s.replace(/\^/g, '**');
+
+  // map functions to Math.*
+  s = s.replace(/\bsin\b/g,  'Math.sin');
+  s = s.replace(/\bcos\b/g,  'Math.cos');
+  s = s.replace(/\btan\b/g,  'Math.tan');
+  s = s.replace(/\bexp\b/g,  'Math.exp');
+  s = s.replace(/\blog\b/g,  'Math.log');
+  s = s.replace(/\bln\b/g,   'Math.log');
+  s = s.replace(/\babs\b/g,  'Math.abs');
+  s = s.replace(/\bsgn\b/g,  '_sgn');
+  s = s.replace(/\bpi\b/g,   'Math.PI');
+  s = s.replace(/\be\b/g,    'Math.E');
+
+  // whitelist check: only allow safe chars after transformation
+  const allowed = /^[0-9x\s\+\-\*\/\.\(\)\,Math\.sincotagexplb_PI E]*$/.test(s.replace(/Math\.(sin|cos|tan|exp|log|abs|PI|E)/g,'').replace(/_sgn/g,''));
+  // We just wrap in try/catch during eval; skip strict whitelist for usability
+
+  try {
+    // Quick syntax test
+    const testFn = new Function('x', '_sgn', `"use strict"; return (${s});`);
+    testFn(0, _sgn); // test call
+    return (x) => {
+      try {
+        const v = new Function('x', '_sgn', `"use strict"; return (${s});`)(x, _sgn);
+        return (isFinite(v) && !isNaN(v)) ? v : null;
+      } catch { return null; }
+    };
+  } catch(e) {
+    return null;
+  }
+}
+
+function _sgn(x) {
+  if (x > 0) return 1;
+  if (x < 0) return -1;
+  return 0;
+}
+
+// ── Graph tracing ──────────────────────────────────────────────────────────
+function traceGraph(fn) {
+  // f shifted: Y = fn(X - px) + py
+  const px = player.x, py = player.y;
+  const points = { right: [], left: [] };
+
+  for (let wx_ = px; wx_ <= WORLD_X_MAX; wx_ += TRACE_STEP) {
+    const raw = fn(wx_ - px);
+    if (raw === null) break;
+    const wy_ = raw + py;
+    if (wy_ < WORLD_Y_MIN || wy_ > WORLD_Y_MAX) break;
+    if (hitObstacle(wx_, wy_)) break;
+    points.right.push([wx_, wy_]);
+  }
+  for (let wx_ = px; wx_ >= WORLD_X_MIN; wx_ -= TRACE_STEP) {
+    const raw = fn(wx_ - px);
+    if (raw === null) break;
+    const wy_ = raw + py;
+    if (wy_ < WORLD_Y_MIN || wy_ > WORLD_Y_MAX) break;
+    if (hitObstacle(wx_, wy_)) break;
+    points.left.push([wx_, wy_]);
+  }
+
+  return points;
+}
+
+function hitObstacle(x, y) {
+  for (const o of obstacles) {
+    const dx = x - o.x, dy = y - o.y;
+    if (dx*dx + dy*dy <= o.r * o.r) return true;
+  }
+  return false;
+}
+
+function checkTargetHits(pts) {
+  let hitCount = 0;
+  const allPts = [...pts.right, ...pts.left];
+  for (const t of targets) {
+    if (!t.alive) continue;
+    for (const [px_, py_] of allPts) {
+      const dx = px_ - t.x, dy = py_ - t.y;
+      if (dx*dx + dy*dy <= t.r * t.r) {
+        t.alive = false;
+        hitCount++;
+        score++;
+        break;
+      }
+    }
+  }
+  return hitCount;
+}
+
+// ── Theme colour helper ────────────────────────────────────────────────────
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// ── Drawing ────────────────────────────────────────────────────────────────
+function draw() {
+  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+  // Background
+  ctx.fillStyle = cssVar('--canvas-bg');
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  drawGrid();
+  drawAxes();
+  if (graphPoints) drawGraph();
+  obstacles.forEach(drawObstacle);
+  targets.forEach(t => { if (t.alive) drawTarget(t); });
+  drawPlayer();
+}
+
+function drawGrid() {
+  ctx.strokeStyle = cssVar('--grid-line');
+  ctx.lineWidth = 0.5;
+  // verticals every 5 units
+  for (let x = WORLD_X_MIN; x <= WORLD_X_MAX; x++) {
+    ctx.globalAlpha = (x % 5 === 0) ? 0.9 : 0.35;
+    ctx.beginPath();
+    ctx.moveTo(wx(x), 0);
+    ctx.lineTo(wx(x), CANVAS_H);
+    ctx.stroke();
+  }
+  // horizontals every 5 units
+  for (let y = WORLD_Y_MIN; y <= WORLD_Y_MAX; y++) {
+    ctx.globalAlpha = (y % 5 === 0) ? 0.9 : 0.35;
+    ctx.beginPath();
+    ctx.moveTo(0, wy(y));
+    ctx.lineTo(CANVAS_W, wy(y));
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawAxes() {
+  ctx.strokeStyle = cssVar('--axis-line');
+  ctx.lineWidth = 1;
+  // x-axis
+  ctx.beginPath();
+  ctx.moveTo(0, wy(0));
+  ctx.lineTo(CANVAS_W, wy(0));
+  ctx.stroke();
+  // y-axis
+  ctx.beginPath();
+  ctx.moveTo(wx(0), 0);
+  ctx.lineTo(wx(0), CANVAS_H);
+  ctx.stroke();
+
+  // axis labels
+  ctx.fillStyle = cssVar('--axis-label');
+  ctx.font = '10px Share Tech Mono, monospace';
+  ctx.textAlign = 'center';
+  for (let x = -20; x <= 20; x += 5) {
+    if (x === 0) continue;
+    ctx.fillText(x, wx(x), wy(0) + 13);
+  }
+  ctx.textAlign = 'right';
+  for (let y = -10; y <= 10; y += 5) {
+    if (y === 0) continue;
+    ctx.fillText(y, wx(0) - 4, wy(y) + 4);
+  }
+}
+
+function drawObstacle(o) {
+  const cx = wx(o.x), cy = wy(o.y), cr = wr(o.r);
+  // fill
+  ctx.beginPath();
+  ctx.arc(cx, cy, cr, 0, Math.PI*2);
+  ctx.fillStyle = cssVar('--obs-fill');
+  ctx.strokeStyle = cssVar('--obs-border');
+  ctx.strokeStyle = cssVar('--obs-inner');
+  ctx.fill();
+  // border
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // inner shadow rings
+  ctx.beginPath();
+  ctx.arc(cx, cy, cr * 0.6, 0, Math.PI*2);
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+}
+
+function drawTarget(t) {
+  const cx = wx(t.x), cy = wy(t.y), cr = wr(t.r);
+  // glow
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr * 2.5);
+  grad.addColorStop(0,   'rgba(58,159,255,0.18)');
+  grad.addColorStop(1,   'rgba(58,159,255,0)');
+  ctx.beginPath();
+  ctx.arc(cx, cy, cr * 2.5, 0, Math.PI*2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  // circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, cr, 0, Math.PI*2);
+  ctx.fillStyle = cssVar('--tgt-fill');
+  ctx.fill();
+  ctx.strokeStyle = cssVar('--accent');
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // crosshair inside
+  ctx.strokeStyle = '#3a9fff';
+  ctx.lineWidth = 0.8;
+  ctx.globalAlpha = 0.5;
+  ctx.beginPath(); ctx.moveTo(cx - cr*0.6, cy); ctx.lineTo(cx + cr*0.6, cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, cy - cr*0.6); ctx.lineTo(cx, cy + cr*0.6); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function drawPlayer() {
+  const cx = wx(player.x), cy = wy(player.y), cr = wr(player.r);
+  // glow
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr * 3);
+  grad.addColorStop(0,   'rgba(232,64,64,0.25)');
+  grad.addColorStop(1,   'rgba(232,64,64,0)');
+  ctx.beginPath();
+  ctx.arc(cx, cy, cr * 3, 0, Math.PI*2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  // circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, cr, 0, Math.PI*2);
+  ctx.fillStyle = cssVar('--player-fill');
+  ctx.fill();
+  ctx.strokeStyle = cssVar('--miss');
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // centre dot
+  ctx.beginPath();
+  ctx.arc(cx, cy, 2, 0, Math.PI*2);
+  ctx.fillStyle = cssVar('--miss');
+  ctx.fill();
+}
+
+function drawGraph() {
+  if (!graphPoints) return;
+
+  // Build all segments (right then reversed left)
+  const segments = [graphPoints.right, [...graphPoints.left].reverse()];
+
+  for (const seg of segments) {
+    if (seg.length < 2) continue;
+    // glow pass
+    ctx.save();
+    ctx.shadowColor = cssVar('--curve');
+    ctx.strokeStyle = cssVar('--curve');
+    ctx.globalAlpha = 0.25;
+    ctx.shadowBlur  = 8;
+    ctx.lineWidth   = 5;
+    ctx.beginPath();
+    ctx.moveTo(wx(seg[0][0]), wy(seg[0][1]));
+    for (let i = 1; i < seg.length; i++) {
+      ctx.lineTo(wx(seg[i][0]), wy(seg[i][1]));
+    }
+    ctx.stroke();
+    ctx.restore();
+    // sharp line
+    ctx.strokeStyle = cssVar('--curve');
+    ctx.lineWidth   = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(wx(seg[0][0]), wy(seg[0][1]));
+    for (let i = 1; i < seg.length; i++) {
+      ctx.lineTo(wx(seg[i][0]), wy(seg[i][1]));
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ── UI helpers ─────────────────────────────────────────────────────────────
+function updateUI() {
+  document.getElementById('score-val').textContent   = score;
+  document.getElementById('targets-val').textContent = targets.filter(t => t.alive).length;
+}
+
+function setFeedback(text, cls) {
+  const el = document.getElementById('feedback');
+  el.textContent = text;
+  el.className   = cls;
+}
+
+// ── Fire ───────────────────────────────────────────────────────────────────
+function fire() {
+  const raw = document.getElementById('fn-input').value;
+  if (!raw.trim()) return;
+
+  const fn = compileExpr(raw);
+  if (!fn) {
+    setFeedback('Syntax error', 'miss');
+    return;
+  }
+
+  graphPoints = traceGraph(fn);
+  const hits  = checkTargetHits(graphPoints);
+
+  if (hits > 0) {
+    setFeedback(`Hit! ×${hits}`, 'hit');
+  } else {
+    setFeedback('Miss', 'miss');
+  }
+
+  updateUI();
+  draw();
+
+  if (targets.every(t => !t.alive)) {
+    setTimeout(() => document.getElementById('win-overlay').classList.add('show'), 600);
+  }
+}
+
+// ── Event listeners ────────────────────────────────────────────────────────
+document.getElementById('fire-btn').addEventListener('click', fire);
+document.getElementById('fn-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') fire();
+});
+document.getElementById('reset-btn').addEventListener('click', init);
+document.getElementById('win-reset-btn').addEventListener('click', init);
+
+const themeToggle = document.getElementById('theme-toggle');
+const themeLabel = document.getElementById('theme-toggle-label');
+
+function setTheme(theme) {
+  document.documentElement.classList.toggle('light', theme === 'light');
+  themeLabel.textContent = theme === 'light' ? 'Dark' : 'Light';
+  localStorage.setItem('theme', theme);
+  draw();
+}
+
+themeToggle.addEventListener('click', () => {
+  const isLight = document.documentElement.classList.contains('light');
+  setTheme(isLight ? 'dark' : 'light');
+});
+
+setTheme(localStorage.getItem('theme') || 'dark');
+
+// ── Start ──────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
